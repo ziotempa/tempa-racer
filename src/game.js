@@ -1505,9 +1505,7 @@ function loadTrack(n) {
   skidPal[0] = 0; skidPal[1] = abgr(rally ? 0x5A3C1E : 0x2E2E34); skidPal[2] = abgr(0xC00000); skidPal[3] = abgr(0x700000);
   loadHi();
   decori.solid(name);
-  const a = ANGOLO / TILE;
-  for (let ty = 0; ty < ROWS; ty++) if (ty < a || ty >= ROWS - a)
-    for (let tx = 0; tx < a; tx++) { TRACK[ty * COLS + tx] = 35; TRACK[ty * COLS + COLS - 1 - tx] = 35; }
+  // i riquadri delle facce negli angoli sono solo disegnati sopra: le auto ci passano sotto (sul PyGamer erano muri)
   skid.fill(0); skidLx.fill(0); skidI = 0;
   place(me, sx, sy, sd);
   pedoni.reset();
