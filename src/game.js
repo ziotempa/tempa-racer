@@ -320,7 +320,7 @@ function risultati() {
   }
   let bt = 0, bp = 0;
   for (let p = 1; p <= 10; p++) {
-    const f = fileGet(NOMI[trackN].replace(/ /g, "_") + "_" + p + "_1.bin");
+    const f = fileGet(NOMI[trackN].replace(/ /g, "_") + giriTag(NOMI[trackN]) + "_" + p + "_1.bin");
     if (f && f.length >= 4) {
       const t = (f[0] | f[1] << 8 | f[2] << 16 | f[3] << 24) & 0x7FFFFFFF;
       if (t && (!bt || t < bt)) { bt = t; bp = p; }
@@ -590,7 +590,16 @@ function bump(p, q) {
 }
 
 // ================================================================ giri dei personaggi (fantasmi)
-const gFile = (k, r) => NOMI[trackN].replace(/ /g, "_") + "_" + PILOTI[k] + "_" + (r + 1) + ".bin";
+// Versione dei giri registrati (fantasmi e giri che rifanno le CPU verde e gialla). Ogni giro salvato porta
+// nel nome la versione della fisica e quella della sua pista. Se una delle due cambia, i giri vecchi non si usano
+// piu' (restano archiviati in memoria, non vengono cancellati) e il prossimo record diventa il nuovo fantasma.
+// Alza GIRI_FISICA quando cambia la guida per tutte le piste, PISTA_REV quando cambia la forma di una pista.
+// Un cambio di grafica o di comandi non tocca i giri. Fisica 1 e pista 1 = giri di prima (nome senza etichetta).
+const GIRI_FISICA = 1;
+const PISTA_REV = { FORCINA: 2 };   // FORCINA 2 = muretti nei due prati centrali (dicembre 2026)
+function giriTag(n) { const f = GIRI_FISICA, r = PISTA_REV[n] || 1; return f === 1 && r === 1 ? "" : "_v" + f + "." + r; }
+const gFile = (k, r) => { const n = NOMI[trackN];
+  return n.replace(/ /g, "_") + giriTag(n) + "_" + PILOTI[k] + "_" + (r + 1) + ".bin"; };
 
 function gLoad() {
   for (let k = 0; k < NCAR; k++) {
