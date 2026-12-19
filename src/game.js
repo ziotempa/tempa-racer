@@ -401,12 +401,16 @@ const capo = new Array(COPPIE.length).fill(-1), vicini = new Array(COPPIE.length
 let meFermo = 0;
 const WH = new Array(NCAR).fill(0);
 
-function blocked(x, y) {
+// Quante caselle-muro tocca l'auto (prima si guardavano solo i 4 spigoli: un ostacolo stretto come la base di una
+// bandiera poteva finire in mezzo all'auto e incastrarla).
+function overlap(x, y) {
   const x0 = ix(x - CAR_R), x1 = ix(x + CAR_R), y0 = ix(y - CAR_R), y1 = ix(y + CAR_R);
-  if (x0 < 0 || y0 < 0 || x1 >= COLS || y1 >= ROWS) return true;
-  const T = TRACK, r0 = y0 * COLS, r1 = y1 * COLS;
-  return T[r0 + x0] === 35 || T[r0 + x1] === 35 || T[r1 + x0] === 35 || T[r1 + x1] === 35;
+  if (x0 < 0 || y0 < 0 || x1 >= COLS || y1 >= ROWS) return 99;
+  let n = 0;
+  for (let ty = y0; ty <= y1; ty++) for (let tx = x0, r = ty * COLS; tx <= x1; tx++) if (TRACK[r + tx] === 35) n++;
+  return n;
 }
+function blocked(x, y) { return overlap(x, y) > 0; }
 function wrap(a) { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; }
 
 // step(): un fotogramma di fisica, riga per riga come in gioco.py.
@@ -560,8 +564,9 @@ function step(c, steer, accelOn, brakeOn) {
     }
   }
 
-  const nx = px + vx, ny = py + vy;
-  if (!blocked(nx, ny)) { px = nx; py = ny; }
+  const nx = px + vx, ny = py + vy, ov = overlap(px, py);
+  if (ov > 0 && ov < 99 && overlap(nx, ny) <= ov) { px = nx; py = ny; }   // gia' dentro un ostacolo: lascialo uscire, mai incastrato
+  else if (!blocked(nx, ny)) { px = nx; py = ny; }
   else if (!blocked(nx, py)) { px = nx; vx *= 0.7; vy = -vy * 0.3; c.urto = true; }
   else if (!blocked(px, ny)) { py = ny; vy *= 0.7; vx = -vx * 0.3; c.urto = true; }
   else { vx = -vx * 0.3; vy = -vy * 0.3; c.urto = true; }
@@ -1333,7 +1338,7 @@ const decori = (() => {
         } else {
           const g = grid(flagS, flagPals[d[3]], d[1], d[2]);
           g.t[0] = flags.length % 2;
-          ground.push(g); flags.push(g);
+          over.push(g); flags.push(g);   // disegnata sopra le auto: si urta solo la base, il resto ci passa davanti
         }
       }
     },
