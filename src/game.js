@@ -306,15 +306,30 @@ function big(text, y, color, x = -1) {
   if (x < 0) x = (W - text.length * 8 + 2) >> 1;
   glyphs(text, x, y, 2, (xx, yy) => { if (xx >= 0 && xx < W && yy >= 0 && yy < H) res[yy * W + xx] = color; });
 }
+// faccine della scelta piloti (20 x 23) accanto ai nomi in classifica: piccole (meta') nelle righe, intera per il vincitore
+const RES_FAC = { b: b64(ASSETS.faccine.data), pal: palABGR(ASSETS.faccine.pal, false) };
+let resIcons = [];
+function drawResIcons() {
+  for (const [p, x0, y0, half] of resIcons) {
+    const k = half ? 2 : 1;
+    for (let y = 0; y < Math.floor(23 / k); y++) for (let x = 0; x < 20 / k; x++) {
+      const xx = x0 + x, yy = y0 + y;
+      if (xx >= 0 && xx < W && yy >= 0 && yy < H) PX[yy * W + xx] = RES_FAC.pal[RES_FAC.b[y * k * 200 + (p - 1) * 20 + x * k]];
+    }
+  }
+}
 function risultati() {
   res.fill(0);
+  resIcons = [[PILOTI[win], 6, 6, false]];
   resPal[3] = TM_PAL[win + 1];
   resShown = true;
   big("VINCITORE", 3, 2);
   big(PNOMI[PILOTI[win] - 1], 15, 3);
   big("GIRI MIGLIORI", 33, 2);
   for (let r = 0; r < 3; r++) if (RT[r]) {
-    big((r + 1) + " " + PNOMI[PILOTI[RK[r]] - 1], 45 + 11 * r, 1, 4);
+    big(String(r + 1), 45 + 11 * r, 1, 4);
+    resIcons.push([PILOTI[RK[r]], 13, 44 + 11 * r, true]);
+    big(PNOMI[PILOTI[RK[r]] - 1], 45 + 11 * r, 1, 25);
     const t = tempo(RT[r]);
     big(t, 45 + 11 * r, 1, W - 2 - t.length * 8);
   }
@@ -329,7 +344,8 @@ function risultati() {
   for (let k = 0; k < NCAR; k++) if (GT[3 * k] && (!bt || GT[3 * k] < bt)) { bt = GT[3 * k]; bp = PILOTI[k]; }
   big("MIGLIORE DI SEMPRE", 84, 2);
   if (bt) {
-    big(PNOMI[bp - 1], 96, 1, 4);
+    resIcons.push([bp, 4, 95, true]);
+    big(PNOMI[bp - 1], 96, 1, 16);
     const t = tempo(bt);
     big(t, 96, 1, W - 2 - t.length * 8);
   }
@@ -1843,7 +1859,7 @@ function drawGame() {
     }
   }
   facce.draw();
-  if (resShown) { const rp = resPal.map(abgr); for (let i = 0; i < W * H; i++) PX[i] = rp[res[i]]; }
+  if (resShown) { const rp = resPal.map(abgr); for (let i = 0; i < W * H; i++) PX[i] = rp[res[i]]; drawResIcons(); }
 }
 
 let last = performance.now(), acc = 0;
