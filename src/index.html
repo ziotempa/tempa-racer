@@ -30,6 +30,7 @@
   #btnB { width: 80px; height: 80px; background: #8f1f1f; font-size: 24px; }
   .btn.on { filter: brightness(1.5); transform: scale(.95); }
   #ver { position: absolute; top: 52px; right: 10px; font-size: 12px; color: #888; z-index: 2; pointer-events: none; }
+  #hint { position: absolute; width: 150px; font-size: 12px; line-height: 1.3; color: #888; text-align: center; z-index: 2; pointer-events: none; }
   #help { position: absolute; bottom: 6px; left: 0; right: 0; text-align: center; font-size: 11px; color: #777; z-index: 1; pointer-events: none; }
 </style>
 </head>
@@ -39,6 +40,7 @@
 <div class="bar" id="barL"><button id="prev" title="Pista precedente (SELECT)">◀</button><button id="next" title="Pista successiva (START)">▶</button><button id="pause" title="Pausa">❚❚</button></div>
 <div class="bar" id="barR"><button id="piloti" title="Torna alla scelta dei piloti">piloti</button><button id="rot" title="Gira lo schermo">↻</button><button id="full" title="Tutto schermo">⛶</button></div>
 <div id="ver">/*VERSIONE*/sviluppo</div>
+<div id="hint">Per sterzare tocca dove vuoi, ma da questo lato dello schermo</div>
 <div id="steer"><div id="knob"></div></div>
 <div class="btn" id="btnB">B</div>
 <div class="btn" id="btnA">A</div>
@@ -63,6 +65,7 @@ function layout() {
     transform: window.ROT ? `translate(${W0}px,0) rotate(90deg)` : "none" });
   const cv = document.getElementById("screen");
   const steer = document.getElementById("steer"), A = document.getElementById("btnA"), B = document.getElementById("btnB");
+  const hint = document.getElementById("hint");
   const barL = document.getElementById("barL"), barR = document.getElementById("barR");
   const set = (el, o) => { el.style.left = el.style.right = el.style.top = el.style.bottom = ""; Object.assign(el.style, o); };
   if (w > h) {
@@ -72,6 +75,7 @@ function layout() {
     set(cv, { width: gw + "px", height: gh + "px", left: px((w - gw) / 2) + "px", top: px((h - gh) / 2) + "px" });
     const sideW = (w - gw) / 2;
     set(steer, { left: "16px", bottom: "44px", width: "150px" });
+    set(hint, { left: "16px", bottom: "138px" });
     set(A, { right: "14px", bottom: "36px" });
     if (sideW >= 236) set(B, { right: "126px", bottom: "56px" });   // B subito a sinistra di A
     else set(B, { right: "26px", bottom: "148px" });                 // se non c'e' posto: sopra A
@@ -82,6 +86,7 @@ function layout() {
     set(cv, { width: gw + "px", height: gh + "px", left: px((w - gw) / 2) + "px", top: "56px" });
     const y = 56 + gh;
     set(steer, { left: "20px", top: (y + 60) + "px", width: "150px" });
+    set(hint, { left: "20px", top: (y + 16) + "px" });
     set(A, { right: "20px", top: (y + 40) + "px" });
     set(B, { right: "132px", top: (y + 70) + "px" });
     set(barL, { left: "8px" }); set(barR, { right: "8px" });
