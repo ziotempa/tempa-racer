@@ -22,7 +22,6 @@ const GRIP_SLOW = 0.45, GRIP_FAST = 0.07, GRIP_BRAKE = 0.6, GRIP_GRASS = 0.05;
 const DRIFT_FROM = 1.0, DRIFT_FROM_RALLY = 0.7, SCRUB = 0.012, SKID_SLIP = 0.22;
 const SKID_V_ON = 1.3, SKID_V_OFF = 1.0, SKID_MAX = 1000, CAR_R = 3, ANGOLO = 30;
 const STEER_LEVELS = [0.7, 1.0], STEER_MID_RALLY = 0.75, STEER_MID_SLOPE = 0.8;
-const CPU_LEVELS = [0.35, 0.6, 0.8, 1.0];
 const CPU_PACE = [1.00, 0.95, 1.04], CPU_EDGE = [0.95, 1.00, 0.92], CPU_SIDE = [-4, 4, 0];
 const CPU_WOB = [0.0, 3.0, 0.0], REP_SIDE = [0, 0, 4, -4];
 const AI_SKILL = 1.0, LOOK = 4, BRAKE_K = 0.8, BRAKE_K_RALLY = 1.2, PACE = 0.025, PACE_RALLY = 0.030;
@@ -944,8 +943,7 @@ function aiControls(c, decide) {
   const dx = c.gx - c.x, dy = c.gy - c.y, cr = c.cs * dy - c.sn * dx, dt = c.cs * dx + c.sn * dy;
   const L = Math.sqrt(dx * dx + dy * dy) || 1.0, bigE = dt < 0.17 * L;
   let steer = dt < 0 ? (cr < 0 ? -1.0 : 1.0) : Math.max(-1.0, Math.min(1.0, cr / L * 2.0));
-  const nl = CPU_LEVELS.length, s = Math.abs(steer);
-  steer = s < 0.1 ? 0.0 : CPU_LEVELS[Math.min(nl - 1, Math.trunc(s * nl))] * (steer > 0 ? 1 : -1);
+  if (Math.abs(steer) < 0.1) steer = 0.0;   // sterzo progressivo come il giocatore (prima: scatti CPU_LEVELS del PyGamer)
   if (c.back) {
     c.back -= 1;
     if (c.tries >= 2) return [c.tries % 2 ? 1.0 : -1.0, false, true];
