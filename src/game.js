@@ -1882,13 +1882,18 @@ document.addEventListener("visibilitychange", () => {   // app in sottofondo: pa
 });
 
 const pad = document.getElementById("steer"), knob = document.getElementById("knob");
-const padTouches = new Map();
+// Sterzo che segue il dito: ogni dito ha un suo centro (all'inizio il centro della barra). Se il dito va oltre
+// il fondo corsa, il centro gli va dietro; cosi' appena torna indietro lo sterzo cambia subito, anche fuori dalla barra.
+const padTouches = new Map();   // id -> { p: posizione del dito sull'asse dello sterzo, c: centro }
+function padAxis(e) { return window.ROT ? e.clientY : e.clientX; }
+function padHalf() { const r = pad.getBoundingClientRect(); return (window.ROT ? r.height : r.width) / 2; }
 function padUpdate() {
   let s = 0;
-  for (const [cx, cy] of padTouches.values()) {
-    const r = pad.getBoundingClientRect();
-    const f = Math.max(-1, Math.min(1, window.ROT ? (cy - (r.top + r.height / 2)) / (r.height / 2)
-                                                  : (cx - (r.left + r.width / 2)) / (r.width / 2)));
+  const R = padHalf();
+  for (const t of padTouches.values()) {
+    if (t.p > t.c + R) t.c = t.p - R;        // oltre il fondo: il centro segue il dito
+    if (t.p < t.c - R) t.c = t.p + R;
+    const f = (t.p - t.c) / R;
     knob.style.left = (50 + f * 33) + "%";
     s = Math.abs(f) < 0.12 ? 0 : Math.abs(f) >= 0.8 ? Math.sign(f) * 2 : Math.sign(f);
   }
@@ -1896,8 +1901,13 @@ function padUpdate() {
   padLevel = s;
   pad.dataset.lvl = Math.abs(s);
 }
-pad.addEventListener("pointerdown", e => { sound.start(); pad.setPointerCapture(e.pointerId); padTouches.set(e.pointerId, [e.clientX, e.clientY]); padUpdate(); e.preventDefault(); });
-pad.addEventListener("pointermove", e => { if (padTouches.has(e.pointerId)) { padTouches.set(e.pointerId, [e.clientX, e.clientY]); padUpdate(); } });
+pad.addEventListener("pointerdown", e => {
+  sound.start(); pad.setPointerCapture(e.pointerId);
+  const r = pad.getBoundingClientRect();
+  padTouches.set(e.pointerId, { p: padAxis(e), c: window.ROT ? r.top + r.height / 2 : r.left + r.width / 2 });
+  padUpdate(); e.preventDefault();
+});
+pad.addEventListener("pointermove", e => { const t = padTouches.get(e.pointerId); if (t) { t.p = padAxis(e); padUpdate(); } });
 for (const ev of ["pointerup", "pointercancel", "lostpointercapture"]) pad.addEventListener(ev, e => { padTouches.delete(e.pointerId); padUpdate(); });
 
 function holdButton(el, key, name) {

@@ -49,6 +49,10 @@
 let rotPref = true;
 try { rotPref = localStorage.getItem("tr_rot") !== "0"; } catch (e) {}
 window.ROT = false;
+// pixel netti: ogni pixel del gioco diventa un quadrato di N x N pixel veri dello schermo (N intero),
+// cosi' non ci sono pixel piu' larghi di altri. Il gioco resta un po' piu' piccolo ma nitido.
+function crisp(s) { const d = devicePixelRatio || 1; return Math.max(1, Math.floor(s * d)) / d; }
+function px(v) { const d = devicePixelRatio || 1; return Math.round(v * d) / d; }
 function layout() {
   const W0 = innerWidth, H0 = innerHeight, root = document.getElementById("root");
   window.ROT = H0 > W0 && rotPref;
@@ -61,9 +65,9 @@ function layout() {
   const set = (el, o) => { el.style.left = el.style.right = el.style.top = el.style.bottom = ""; Object.assign(el.style, o); };
   if (w > h) {
     const band = Math.max(170, w * 0.2);
-    const s = Math.min((h - 4) / 128, (w - 2 * band) / 160);
+    const s = crisp(Math.min((h - 4) / 128, (w - 2 * band) / 160));
     const gw = 160 * s, gh = 128 * s;
-    set(cv, { width: gw + "px", height: gh + "px", left: (w - gw) / 2 + "px", top: (h - gh) / 2 + "px" });
+    set(cv, { width: gw + "px", height: gh + "px", left: px((w - gw) / 2) + "px", top: px((h - gh) / 2) + "px" });
     const sideW = (w - gw) / 2;
     set(steer, { left: "16px", bottom: "44px", width: "150px" });
     set(A, { right: "14px", bottom: "36px" });
@@ -72,8 +76,8 @@ function layout() {
     set(barL, { left: "8px" }); set(barR, { right: "8px" });
     document.getElementById("help").style.display = "none";
   } else {
-    const s = w / 160, gh = 128 * s;
-    set(cv, { width: w + "px", height: gh + "px", left: "0px", top: "56px" });
+    const s = crisp(w / 160), gw = 160 * s, gh = 128 * s;
+    set(cv, { width: gw + "px", height: gh + "px", left: px((w - gw) / 2) + "px", top: "56px" });
     const y = 56 + gh;
     set(steer, { left: "20px", top: (y + 60) + "px", width: "150px" });
     set(A, { right: "20px", top: (y + 40) + "px" });
@@ -1976,13 +1980,18 @@ document.addEventListener("visibilitychange", () => {   // app in sottofondo: pa
 });
 
 const pad = document.getElementById("steer"), knob = document.getElementById("knob");
-const padTouches = new Map();
+// Sterzo che segue il dito: ogni dito ha un suo centro (all'inizio il centro della barra). Se il dito va oltre
+// il fondo corsa, il centro gli va dietro; cosi' appena torna indietro lo sterzo cambia subito, anche fuori dalla barra.
+const padTouches = new Map();   // id -> { p: posizione del dito sull'asse dello sterzo, c: centro }
+function padAxis(e) { return window.ROT ? e.clientY : e.clientX; }
+function padHalf() { const r = pad.getBoundingClientRect(); return (window.ROT ? r.height : r.width) / 2; }
 function padUpdate() {
   let s = 0;
-  for (const [cx, cy] of padTouches.values()) {
-    const r = pad.getBoundingClientRect();
-    const f = Math.max(-1, Math.min(1, window.ROT ? (cy - (r.top + r.height / 2)) / (r.height / 2)
-                                                  : (cx - (r.left + r.width / 2)) / (r.width / 2)));
+  const R = padHalf();
+  for (const t of padTouches.values()) {
+    if (t.p > t.c + R) t.c = t.p - R;        // oltre il fondo: il centro segue il dito
+    if (t.p < t.c - R) t.c = t.p + R;
+    const f = (t.p - t.c) / R;
     knob.style.left = (50 + f * 33) + "%";
     s = Math.abs(f) < 0.12 ? 0 : Math.abs(f) >= 0.8 ? Math.sign(f) * 2 : Math.sign(f);
   }
@@ -1990,8 +1999,13 @@ function padUpdate() {
   padLevel = s;
   pad.dataset.lvl = Math.abs(s);
 }
-pad.addEventListener("pointerdown", e => { sound.start(); pad.setPointerCapture(e.pointerId); padTouches.set(e.pointerId, [e.clientX, e.clientY]); padUpdate(); e.preventDefault(); });
-pad.addEventListener("pointermove", e => { if (padTouches.has(e.pointerId)) { padTouches.set(e.pointerId, [e.clientX, e.clientY]); padUpdate(); } });
+pad.addEventListener("pointerdown", e => {
+  sound.start(); pad.setPointerCapture(e.pointerId);
+  const r = pad.getBoundingClientRect();
+  padTouches.set(e.pointerId, { p: padAxis(e), c: window.ROT ? r.top + r.height / 2 : r.left + r.width / 2 });
+  padUpdate(); e.preventDefault();
+});
+pad.addEventListener("pointermove", e => { const t = padTouches.get(e.pointerId); if (t) { t.p = padAxis(e); padUpdate(); } });
 for (const ev of ["pointerup", "pointercancel", "lostpointercapture"]) pad.addEventListener(ev, e => { padTouches.delete(e.pointerId); padUpdate(); });
 
 function holdButton(el, key, name) {
