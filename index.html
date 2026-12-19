@@ -39,7 +39,7 @@
 <canvas id="screen" width="160" height="128"></canvas>
 <div class="bar" id="barL"><button id="prev" title="Pista precedente (SELECT)">◀</button><button id="next" title="Pista successiva (START)">▶</button><button id="pause" title="Pausa">❚❚</button></div>
 <div class="bar" id="barR"><button id="piloti" title="Torna alla scelta dei piloti">piloti</button><button id="rot" title="Gira lo schermo">↻</button><button id="full" title="Tutto schermo">⛶</button></div>
-<div id="ver">v8 · 20/12 00:45</div>
+<div id="ver">v8 · 20/12 00:48</div>
 <div id="hint">Per sterzare tocca dove vuoi, ma da questo lato dello schermo</div>
 <div id="steer"><div id="knob"></div></div>
 <div class="btn" id="btnB">Frena<br>Retro</div>
@@ -103,7 +103,7 @@ addEventListener("resize", layout); layout();
 // aggiornamento: se online c'e' una versione piu' nuova di quella in memoria del telefono, ricarica da solo
 (function () {
   const cur = document.getElementById("ver").textContent;
-  if (location.protocol === "file:" || cur === "sviluppo") return;
+  if (!location.hostname.endsWith("github.io") || cur === "sviluppo") return;   // solo sul sito, non nell'anteprima
   fetch(location.pathname + "?nocache=" + Date.now(), { cache: "no-store" }).then(r => r.text()).then(h => {
     const m = h.match(/<div id="ver">([^<]*)/);
     if (!m || m[1] === cur) return;
