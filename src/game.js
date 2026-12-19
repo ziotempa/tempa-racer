@@ -1678,7 +1678,15 @@ const scelta = (() => {
   const BUSTI = ASSETS.piloti.map(a => ({ b: b64(a.data), pal: palABGR(a.pal, true) }));
   const FAC = { b: b64(ASSETS.faccine.data), pal: palABGR(ASSETS.faccine.pal, false) };
   let sel = 0, who = "TU", whoCol = 0xFF4040, seq = null, shown = 0, prima = 0, quando = 0;
-  function start() { sel = 0; who = "TU"; whoCol = 0xFF4040; seq = null; shown = 0; prima = readLevel() ? 9 : 0; }
+  // ORD = ordine delle faccine sullo schermo: il pilota scelto l'ultima volta (anche in una visita precedente) e' il primo.
+  // sel e shown sono posizioni sullo schermo; ORD[posizione] e' il pilota (0..9).
+  let ORD = [];
+  function start() {
+    let last = 0;
+    try { last = Math.max(0, Math.min(N - 1, parseInt(localStorage.getItem("tr_pilota") || "0", 10) || 0)); } catch (e) {}
+    ORD = [last]; for (let i = 0; i < N; i++) if (i !== last) ORD.push(i);
+    sel = 0; who = "TU"; whoCol = 0xFF4040; seq = null; shown = 0; prima = readLevel() ? 9 : 0;
+  }
   function move(d) {               // 1 su, 2 giu', 3/4 pagina
     let p = Math.floor(sel / PAG), k = sel % PAG;
     if (d === 1) k = pymod(k - 1, PAG); else if (d === 2) k = (k + 1) % PAG; else p = 1 - p;
@@ -1686,7 +1694,8 @@ const scelta = (() => {
   }
   function confirm() {             // A: scelto! Poi le 3 CPU pescano a caso, sempre piu' piano
     if (seq) return;
-    const mio = sel, altri = [];
+    const mio = ORD[sel], altri = [];
+    try { localStorage.setItem("tr_pilota", String(mio)); } catch (e) {}
     for (let i = 0; i < N; i++) if (i !== mio) altri.push(i);
     const steps = [];
     [[1, 0x4080FF], [2, 0x40D060], [3, 0xF0C800]].forEach(([k, col]) => {
@@ -1716,7 +1725,7 @@ const scelta = (() => {
       if (seq.i >= seq.steps.length) return [seq.mio + 1, ...seq.cpus];
       const s = seq.steps[seq.i++];
       who = "CPU" + s.k; whoCol = s.col;
-      if (s.pick) { seq.cur = choice(seq.altri); shown = seq.cur; }
+      if (s.pick) { seq.cur = choice(seq.altri); shown = ORD.indexOf(seq.cur); }
       if (s.take) { seq.altri.splice(seq.altri.indexOf(seq.cur), 1); seq.cpus.push(seq.cur + 1); }
       seq.wait = Math.round(s.t * FPS) - 1;
       return null;
@@ -1731,10 +1740,10 @@ const scelta = (() => {
   function draw() {
     const c0 = abgr(0x19192D), c1 = abgr(0x20203A);
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) PX[y * W + x] = y % 8 === 0 && x < 103 ? c1 : c0;
-    const B = BUSTI[shown];
+    const B = BUSTI[ORD[shown]];
     blit(B.b, 100, 0, 100, 128, B.pal, 2, 0);
     const p = Math.floor(shown / PAG);
-    for (let k = 0; k < PAG; k++) blit(FAC.b, 200, p * PAG + k, 20, 23, FAC.pal, 112, 2 + k * 25);
+    for (let k = 0; k < PAG; k++) blit(FAC.b, 200, ORD[p * PAG + k], 20, 23, FAC.pal, 112, 2 + k * 25);
     const cy = (shown % PAG) * 25, cc = abgr(0xFFDC00);
     for (let x = 0; x < 24; x++) { PX[cy * W + 110 + x] = cc; PX[(cy + 26) * W + 110 + x] = cc; }
     for (let y = 0; y < 27; y++) { PX[(cy + y) * W + 110] = cc; PX[(cy + y) * W + 133] = cc; }
@@ -1743,7 +1752,7 @@ const scelta = (() => {
     textPX((p + 1) + "/2", 140, 56, 0xC8C8C8, 1);
     textPX("< >", 141, 70, 0xC8C8C8, 1);
     fillRect(4, 112, 98, 14, 0x101020);
-    const n = PNOMI[shown];
+    const n = PNOMI[ORD[shown]];
     textPX(n, Math.round(4 + (98 - (n.length * 8 - 2)) / 2), 114, 0xFFFFFF, 2);
   }
   return { start, tick, draw };
