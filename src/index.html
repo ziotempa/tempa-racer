@@ -29,8 +29,8 @@
   #btnA { width: 104px; height: 104px; background: #1f8f3a; }
   #btnB { width: 80px; height: 80px; background: #8f1f1f; font-size: 15px; }
   .btn.on { filter: brightness(1.5); transform: scale(.95); }
-  #ver { position: absolute; top: 52px; right: 10px; font-size: 12px; color: #888; z-index: 2; pointer-events: none; }
-  #hint { position: absolute; width: 150px; font-size: 12px; line-height: 1.3; color: #888; text-align: center; z-index: 2; pointer-events: none; }
+  #ver { position: absolute; font-size: 12px; color: #888; z-index: 2; pointer-events: none; }
+  #hint { position: absolute; font-size: 12px; line-height: 1.3; color: #888; text-align: center; z-index: 2; pointer-events: none; }
   #help { position: absolute; bottom: 6px; left: 0; right: 0; text-align: center; font-size: 11px; color: #777; z-index: 1; pointer-events: none; }
 </style>
 </head>
@@ -44,7 +44,7 @@
 <div id="steer"><div id="knob"></div></div>
 <div class="btn" id="btnB">Frena<br>Retro</div>
 <div class="btn" id="btnA">Accelera</div>
-<div id="help">Scelta: tocca una faccina, Accelera conferma, sterzo a destra o sinistra cambia pagina<br>Gara: sterzo centro dritto, metà medio, fondo tutto · Accelera gas · Frena/Retro freno e retromarcia<br>Tastiera: frecce sterzo (Maiusc = tutto), X o ↑ gas, Z o ↓ freno, N/P pista, spazio pausa</div>
+<div id="help">Scelta: tocca una faccina, Accelera conferma, sterzo a destra o sinistra cambia pagina<br>Gara: appoggia il dito e spostalo per sterzare · Accelera gas · Frena/Retro freno e retromarcia<br>Tastiera: frecce sterzo (Maiusc = tutto), X o ↑ gas, Z o ↓ freno, N/P pista, spazio pausa</div>
 </div>
 <script>
 // impaginazione: orizzontale = gioco al centro e comandi ai lati; verticale = gioco sopra e comandi sotto.
@@ -65,7 +65,7 @@ function layout() {
     transform: window.ROT ? `translate(${W0}px,0) rotate(90deg)` : "none" });
   const cv = document.getElementById("screen");
   const steer = document.getElementById("steer"), A = document.getElementById("btnA"), B = document.getElementById("btnB");
-  const hint = document.getElementById("hint");
+  const hint = document.getElementById("hint"), ver = document.getElementById("ver");
   const barL = document.getElementById("barL"), barR = document.getElementById("barR");
   const set = (el, o) => { el.style.left = el.style.right = el.style.top = el.style.bottom = ""; Object.assign(el.style, o); };
   if (w > h) {
@@ -75,7 +75,10 @@ function layout() {
     set(cv, { width: gw + "px", height: gh + "px", left: px((w - gw) / 2) + "px", top: px((h - gh) / 2) + "px" });
     const sideW = (w - gw) / 2;
     set(steer, { left: "16px", bottom: "44px", width: "150px" });
-    set(hint, { left: "16px", bottom: "138px" });
+    set(hint, { left: "16px", bottom: "138px", width: "150px" });
+    hint.textContent = "Tocca dove vuoi su questo lato: il punto che tocchi è il centro dello sterzo";
+    set(ver, { top: "52px", right: "10px" });
+    window.PAD_TOP = null;   // sterzo: tutta la meta' sinistra
     set(A, { right: "14px", bottom: "36px" });
     if (sideW >= 236) set(B, { right: "126px", bottom: "56px" });   // B subito a sinistra di A
     else set(B, { right: "26px", bottom: "148px" });                 // se non c'e' posto: sopra A
@@ -86,7 +89,10 @@ function layout() {
     set(cv, { width: gw + "px", height: gh + "px", left: px((w - gw) / 2) + "px", top: "56px" });
     const y = 56 + gh;
     set(steer, { left: "20px", top: (y + 60) + "px", width: "150px" });
-    set(hint, { left: "20px", top: (y + 16) + "px" });
+    set(hint, { left: "20px", right: "20px", top: (y + 166) + "px", width: "auto" });
+    hint.textContent = "Tocca dove vuoi qui sotto, tranne Accelera e Frena: il punto che tocchi è il centro dello sterzo";
+    set(ver, { top: (y + 4) + "px", right: "10px" });
+    window.PAD_TOP = window.ROT ? null : y;   // sterzo: tutto lo spazio sotto il gioco
     set(A, { right: "20px", top: (y + 40) + "px" });
     set(B, { right: "132px", top: (y + 70) + "px" });
     set(barL, { left: "8px" }); set(barR, { right: "8px" });
@@ -94,6 +100,17 @@ function layout() {
   }
 }
 addEventListener("resize", layout); layout();
+// aggiornamento: se online c'e' una versione piu' nuova di quella in memoria del telefono, ricarica da solo
+(function () {
+  const cur = document.getElementById("ver").textContent;
+  if (location.protocol === "file:" || cur === "sviluppo") return;
+  fetch(location.pathname + "?nocache=" + Date.now(), { cache: "no-store" }).then(r => r.text()).then(h => {
+    const m = h.match(/<div id="ver">([^<]*)/);
+    if (!m || m[1] === cur) return;
+    try { if (sessionStorage.getItem("tr_upd") === m[1]) return; sessionStorage.setItem("tr_upd", m[1]); } catch (e) {}
+    fetch(location.href, { cache: "reload" }).finally(() => location.reload());
+  }).catch(() => {});
+})();
 document.getElementById("rot").onclick = () => {
   rotPref = !rotPref;
   try { localStorage.setItem("tr_rot", rotPref ? "1" : "0"); } catch (e) {}

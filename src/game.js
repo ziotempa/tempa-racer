@@ -1907,8 +1907,10 @@ const rootEl = document.getElementById("root");
 rootEl.addEventListener("pointerdown", e => {
   if (e.target.closest("button, .btn")) return;
   if (e.target === cv && mode === "scelta") return;
-  const half = (window.ROT ? innerHeight : innerWidth) / 2;
-  if (padAxis(e) >= half && e.target !== pad) return;
+  if (e.target !== pad) {
+    if (window.PAD_TOP != null) { if (e.clientY < window.PAD_TOP) return; }   // verticale: sotto il gioco
+    else if (padAxis(e) >= (window.ROT ? innerHeight : innerWidth) / 2) return;   // orizzontale: meta' sinistra
+  }
   sound.start();
   padTouches.set(e.pointerId, { p: padAxis(e), c: padAxis(e) });   // dove appoggi il dito diventa il centro
   padUpdate(); e.preventDefault();
