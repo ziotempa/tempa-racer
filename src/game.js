@@ -22,7 +22,6 @@ const GRIP_SLOW = 0.45, GRIP_FAST = 0.07, GRIP_BRAKE = 0.6, GRIP_GRASS = 0.05;
 const DRIFT_FROM = 1.0, DRIFT_FROM_RALLY = 0.7, SCRUB = 0.012, SKID_SLIP = 0.22;
 const SKID_V_ON = 1.3, SKID_V_OFF = 1.0, SKID_MAX = 1000, CAR_R = 3, ANGOLO = 30;
 const STEER_LEVELS = [0.7, 1.0], STEER_MID_RALLY = 0.75, STEER_MID_SLOPE = 0.8;
-const CPU_LEVELS = [0.35, 0.6, 0.8, 1.0];
 const CPU_PACE = [1.00, 0.95, 1.04], CPU_EDGE = [0.95, 1.00, 0.92], CPU_SIDE = [-4, 4, 0];
 const CPU_WOB = [0.0, 3.0, 0.0], REP_SIDE = [0, 0, 4, -4];
 const AI_SKILL = 1.0, LOOK = 4, BRAKE_K = 0.8, BRAKE_K_RALLY = 1.2, PACE = 0.025, PACE_RALLY = 0.030;
@@ -30,9 +29,9 @@ const GHOST_EVERY = 4, GHOST_MAX = 600, GHOST_PACE = 1.05, GHOST_LOOK = 2;
 const RUBBER_UP = 0.10, RUBBER_DOWN = 0.04, RUBBER_SEC = 3;
 const AI_REACH = 18, AI_PASS = 40, AI_LOST = 40, BOT_TOP_MAX = 1.8, BOT_PACE_MAX = 1.25, PACE_CAP = 1.15;
 const GATE_R = 28, LAPS = 5, COUNTDOWN = 2, FREEZE_MAN = 1.0, FREEZE_DOG = 0.5, FREEZE_ALL = true;
-const NOMI = ["FORCINA", "ONDE", "CURVE HD", "CROCE", "ELLE", "SERPENTE"];
+const NOMI = ["ONDE", "FORCINA", "CURVE HD", "CROCE", "ELLE", "SERPENTE"];
 const NPISTE = 6;
-const TPOS = [60, 112, 45, 49, 52, 50, 60, 56, 115, 30, 89, 6];
+const TPOS = [45, 49, 60, 112, 52, 50, 60, 56, 115, 30, 89, 6];
 const CS = 9;
 const PNOMI = ["GIOSAELE", "PANINO", "HCRUHC", "IL GUERCIO", "IL FRANCESE",
                "TEMPA", "IL GIOVANE", "IL BUONO", "L'ASSESSORE", "RASTAMAN"];
@@ -307,32 +306,51 @@ function big(text, y, color, x = -1) {
   if (x < 0) x = (W - text.length * 8 + 2) >> 1;
   glyphs(text, x, y, 2, (xx, yy) => { if (xx >= 0 && xx < W && yy >= 0 && yy < H) res[yy * W + xx] = color; });
 }
+// faccine della scelta piloti (20 x 23) accanto ai nomi in classifica: piccole (meta') nelle righe, intera per il vincitore
+const RES_FAC = { b: b64(ASSETS.faccine.data), pal: palABGR(ASSETS.faccine.pal, false) };
+let resIcons = [];
+function drawResIcons() {
+  for (const [p, x0, y0, h] of resIcons)
+    for (let y = 0; y < h; y++) for (let x = 0; x < 20; x++) {
+      const xx = x0 + x, yy = y0 + y;
+      if (xx >= 0 && xx < W && yy >= 0 && yy < H) PX[yy * W + xx] = RES_FAC.pal[RES_FAC.b[y * 200 + (p - 1) * 20 + x]];
+    }
+}
+function small(text, y, color, x = -1) {
+  if (x < 0) x = (W - text.length * 4 + 1) >> 1;
+  glyphs(text, x, y, 1, (xx, yy) => { if (xx >= 0 && xx < W && yy >= 0 && yy < H) res[yy * W + xx] = color; });
+}
+// classifica: faccine a grandezza piena (20 x 23, nelle righe 20 x 20), titoli piccoli per fare spazio
 function risultati() {
   res.fill(0);
   resPal[3] = TM_PAL[win + 1];
   resShown = true;
-  big("VINCITORE", 3, 2);
-  big(PNOMI[PILOTI[win] - 1], 15, 3);
-  big("GIRI MIGLIORI", 33, 2);
+  resIcons = [[PILOTI[win], 2, 1, 23]];
+  big("VINCITORE", 2, 2, 26);
+  big(PNOMI[PILOTI[win] - 1], 13, 3, 26);
+  small("GIRI MIGLIORI", 27, 2);
   for (let r = 0; r < 3; r++) if (RT[r]) {
-    big((r + 1) + " " + PNOMI[PILOTI[RK[r]] - 1], 45 + 11 * r, 1, 4);
+    const y = 34 + 21 * r;
+    resIcons.push([PILOTI[RK[r]], 2, y, 20]);
+    big(PNOMI[PILOTI[RK[r]] - 1], y + 5, 1, 25);
     const t = tempo(RT[r]);
-    big(t, 45 + 11 * r, 1, W - 2 - t.length * 8);
+    big(t, y + 5, 1, W - 2 - t.length * 8);
   }
   let bt = 0, bp = 0;
   for (let p = 1; p <= 10; p++) {
-    const f = fileGet(NOMI[trackN].replace(/ /g, "_") + "_" + p + "_1.bin");
+    const f = fileGet(NOMI[trackN].replace(/ /g, "_") + giriTag(NOMI[trackN]) + "_" + p + "_1.bin");
     if (f && f.length >= 4) {
       const t = (f[0] | f[1] << 8 | f[2] << 16 | f[3] << 24) & 0x7FFFFFFF;
       if (t && (!bt || t < bt)) { bt = t; bp = p; }
     }
   }
   for (let k = 0; k < NCAR; k++) if (GT[3 * k] && (!bt || GT[3 * k] < bt)) { bt = GT[3 * k]; bp = PILOTI[k]; }
-  big("MIGLIORE DI SEMPRE", 84, 2);
+  small("MIGLIORE DI SEMPRE", 99, 2);
   if (bt) {
-    big(PNOMI[bp - 1], 96, 1, 4);
+    resIcons.push([bp, 2, 106, 20]);
+    big(PNOMI[bp - 1], 111, 1, 25);
     const t = tempo(bt);
-    big(t, 96, 1, W - 2 - t.length * 8);
+    big(t, 111, 1, W - 2 - t.length * 8);
   }
 }
 
@@ -402,12 +420,16 @@ const capo = new Array(COPPIE.length).fill(-1), vicini = new Array(COPPIE.length
 let meFermo = 0;
 const WH = new Array(NCAR).fill(0);
 
-function blocked(x, y) {
+// Quante caselle-muro tocca l'auto (prima si guardavano solo i 4 spigoli: un ostacolo stretto come la base di una
+// bandiera poteva finire in mezzo all'auto e incastrarla).
+function overlap(x, y) {
   const x0 = ix(x - CAR_R), x1 = ix(x + CAR_R), y0 = ix(y - CAR_R), y1 = ix(y + CAR_R);
-  if (x0 < 0 || y0 < 0 || x1 >= COLS || y1 >= ROWS) return true;
-  const T = TRACK, r0 = y0 * COLS, r1 = y1 * COLS;
-  return T[r0 + x0] === 35 || T[r0 + x1] === 35 || T[r1 + x0] === 35 || T[r1 + x1] === 35;
+  if (x0 < 0 || y0 < 0 || x1 >= COLS || y1 >= ROWS) return 99;
+  let n = 0;
+  for (let ty = y0; ty <= y1; ty++) for (let tx = x0, r = ty * COLS; tx <= x1; tx++) if (TRACK[r + tx] === 35) n++;
+  return n;
 }
+function blocked(x, y) { return overlap(x, y) > 0; }
 function wrap(a) { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; }
 
 // step(): un fotogramma di fisica, riga per riga come in gioco.py.
@@ -561,8 +583,9 @@ function step(c, steer, accelOn, brakeOn) {
     }
   }
 
-  const nx = px + vx, ny = py + vy;
-  if (!blocked(nx, ny)) { px = nx; py = ny; }
+  const nx = px + vx, ny = py + vy, ov = overlap(px, py);
+  if (ov > 0 && ov < 99 && overlap(nx, ny) <= ov) { px = nx; py = ny; }   // gia' dentro un ostacolo: lascialo uscire, mai incastrato
+  else if (!blocked(nx, ny)) { px = nx; py = ny; }
   else if (!blocked(nx, py)) { px = nx; vx *= 0.7; vy = -vy * 0.3; c.urto = true; }
   else if (!blocked(px, ny)) { py = ny; vy *= 0.7; vx = -vx * 0.3; c.urto = true; }
   else { vx = -vx * 0.3; vy = -vy * 0.3; c.urto = true; }
@@ -591,7 +614,16 @@ function bump(p, q) {
 }
 
 // ================================================================ giri dei personaggi (fantasmi)
-const gFile = (k, r) => NOMI[trackN].replace(/ /g, "_") + "_" + PILOTI[k] + "_" + (r + 1) + ".bin";
+// Versione dei giri registrati (fantasmi e giri che rifanno le CPU verde e gialla). Ogni giro salvato porta
+// nel nome la versione della fisica e quella della sua pista. Se una delle due cambia, i giri vecchi non si usano
+// piu' (restano archiviati in memoria, non vengono cancellati) e il prossimo record diventa il nuovo fantasma.
+// Alza GIRI_FISICA quando cambia la guida per tutte le piste, PISTA_REV quando cambia la forma di una pista.
+// Un cambio di grafica o di comandi non tocca i giri. Fisica 1 e pista 1 = giri di prima (nome senza etichetta).
+const GIRI_FISICA = 1;
+const PISTA_REV = { FORCINA: 2 };   // FORCINA 2 = muretti nei due prati centrali (dicembre 2026)
+function giriTag(n) { const f = GIRI_FISICA, r = PISTA_REV[n] || 1; return f === 1 && r === 1 ? "" : "_v" + f + "." + r; }
+const gFile = (k, r) => { const n = NOMI[trackN];
+  return n.replace(/ /g, "_") + giriTag(n) + "_" + PILOTI[k] + "_" + (r + 1) + ".bin"; };
 
 function gLoad() {
   for (let k = 0; k < NCAR; k++) {
@@ -944,8 +976,7 @@ function aiControls(c, decide) {
   const dx = c.gx - c.x, dy = c.gy - c.y, cr = c.cs * dy - c.sn * dx, dt = c.cs * dx + c.sn * dy;
   const L = Math.sqrt(dx * dx + dy * dy) || 1.0, bigE = dt < 0.17 * L;
   let steer = dt < 0 ? (cr < 0 ? -1.0 : 1.0) : Math.max(-1.0, Math.min(1.0, cr / L * 2.0));
-  const nl = CPU_LEVELS.length, s = Math.abs(steer);
-  steer = s < 0.1 ? 0.0 : CPU_LEVELS[Math.min(nl - 1, Math.trunc(s * nl))] * (steer > 0 ? 1 : -1);
+  if (Math.abs(steer) < 0.1) steer = 0.0;   // sterzo progressivo come il giocatore (prima: scatti CPU_LEVELS del PyGamer)
   if (c.back) {
     c.back -= 1;
     if (c.tries >= 2) return [c.tries % 2 ? 1.0 : -1.0, false, true];
@@ -1326,7 +1357,7 @@ const decori = (() => {
         } else {
           const g = grid(flagS, flagPals[d[3]], d[1], d[2]);
           g.t[0] = flags.length % 2;
-          ground.push(g); flags.push(g);
+          over.push(g); flags.push(g);   // disegnata sopra le auto: si urta solo la base, il resto ci passa davanti
         }
       }
     },
@@ -1507,9 +1538,7 @@ function loadTrack(n) {
   skidPal[0] = 0; skidPal[1] = abgr(rally ? 0x5A3C1E : 0x2E2E34); skidPal[2] = abgr(0xC00000); skidPal[3] = abgr(0x700000);
   loadHi();
   decori.solid(name);
-  const a = ANGOLO / TILE;
-  for (let ty = 0; ty < ROWS; ty++) if (ty < a || ty >= ROWS - a)
-    for (let tx = 0; tx < a; tx++) { TRACK[ty * COLS + tx] = 35; TRACK[ty * COLS + COLS - 1 - tx] = 35; }
+  // i riquadri delle facce negli angoli sono solo disegnati sopra: le auto ci passano sotto (sul PyGamer erano muri)
   skid.fill(0); skidLx.fill(0); skidI = 0;
   place(me, sx, sy, sd);
   pedoni.reset();
@@ -1636,7 +1665,9 @@ function readLevel() {             // -2..+2
   if (keys.has("ArrowRight")) lvl = keys.has("Shift") ? 2 : 1;
   return lvl;
 }
+let padAnalog = null;              // sterzo touch progressivo (-1..1), null se nessun dito
 function readSteer() {
+  if (padAnalog !== null && !keys.has("ArrowLeft") && !keys.has("ArrowRight")) return padAnalog;
   const lvl = readLevel();
   if (!lvl) return 0.0;
   let s = STEER_LEVELS[Math.abs(lvl) === 2 ? 1 : 0];
@@ -1650,7 +1681,15 @@ const scelta = (() => {
   const BUSTI = ASSETS.piloti.map(a => ({ b: b64(a.data), pal: palABGR(a.pal, true) }));
   const FAC = { b: b64(ASSETS.faccine.data), pal: palABGR(ASSETS.faccine.pal, false) };
   let sel = 0, who = "TU", whoCol = 0xFF4040, seq = null, shown = 0, prima = 0, quando = 0;
-  function start() { sel = 0; who = "TU"; whoCol = 0xFF4040; seq = null; shown = 0; prima = readLevel() ? 9 : 0; }
+  // ORD = ordine delle faccine sullo schermo: il pilota scelto l'ultima volta (anche in una visita precedente) e' il primo.
+  // sel e shown sono posizioni sullo schermo; ORD[posizione] e' il pilota (0..9).
+  let ORD = [];
+  function start() {
+    let last = 0;
+    try { last = Math.max(0, Math.min(N - 1, parseInt(localStorage.getItem("tr_pilota") || "0", 10) || 0)); } catch (e) {}
+    ORD = [last]; for (let i = 0; i < N; i++) if (i !== last) ORD.push(i);
+    sel = 0; who = "TU"; whoCol = 0xFF4040; seq = null; shown = 0; prima = readLevel() ? 9 : 0;
+  }
   function move(d) {               // 1 su, 2 giu', 3/4 pagina
     let p = Math.floor(sel / PAG), k = sel % PAG;
     if (d === 1) k = pymod(k - 1, PAG); else if (d === 2) k = (k + 1) % PAG; else p = 1 - p;
@@ -1658,7 +1697,8 @@ const scelta = (() => {
   }
   function confirm() {             // A: scelto! Poi le 3 CPU pescano a caso, sempre piu' piano
     if (seq) return;
-    const mio = sel, altri = [];
+    const mio = ORD[sel], altri = [];
+    try { localStorage.setItem("tr_pilota", String(mio)); } catch (e) {}
     for (let i = 0; i < N; i++) if (i !== mio) altri.push(i);
     const steps = [];
     [[1, 0x4080FF], [2, 0x40D060], [3, 0xF0C800]].forEach(([k, col]) => {
@@ -1688,7 +1728,7 @@ const scelta = (() => {
       if (seq.i >= seq.steps.length) return [seq.mio + 1, ...seq.cpus];
       const s = seq.steps[seq.i++];
       who = "CPU" + s.k; whoCol = s.col;
-      if (s.pick) { seq.cur = choice(seq.altri); shown = seq.cur; }
+      if (s.pick) { seq.cur = choice(seq.altri); shown = ORD.indexOf(seq.cur); }
       if (s.take) { seq.altri.splice(seq.altri.indexOf(seq.cur), 1); seq.cpus.push(seq.cur + 1); }
       seq.wait = Math.round(s.t * FPS) - 1;
       return null;
@@ -1703,10 +1743,10 @@ const scelta = (() => {
   function draw() {
     const c0 = abgr(0x19192D), c1 = abgr(0x20203A);
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) PX[y * W + x] = y % 8 === 0 && x < 103 ? c1 : c0;
-    const B = BUSTI[shown];
+    const B = BUSTI[ORD[shown]];
     blit(B.b, 100, 0, 100, 128, B.pal, 2, 0);
     const p = Math.floor(shown / PAG);
-    for (let k = 0; k < PAG; k++) blit(FAC.b, 200, p * PAG + k, 20, 23, FAC.pal, 112, 2 + k * 25);
+    for (let k = 0; k < PAG; k++) blit(FAC.b, 200, ORD[p * PAG + k], 20, 23, FAC.pal, 112, 2 + k * 25);
     const cy = (shown % PAG) * 25, cc = abgr(0xFFDC00);
     for (let x = 0; x < 24; x++) { PX[cy * W + 110 + x] = cc; PX[(cy + 26) * W + 110 + x] = cc; }
     for (let y = 0; y < 27; y++) { PX[(cy + y) * W + 110] = cc; PX[(cy + y) * W + 133] = cc; }
@@ -1715,7 +1755,7 @@ const scelta = (() => {
     textPX((p + 1) + "/2", 140, 56, 0xC8C8C8, 1);
     textPX("< >", 141, 70, 0xC8C8C8, 1);
     fillRect(4, 112, 98, 14, 0x101020);
-    const n = PNOMI[shown];
+    const n = PNOMI[ORD[shown]];
     textPX(n, Math.round(4 + (98 - (n.length * 8 - 2)) / 2), 114, 0xFFFFFF, 2);
   }
   return { start, tick, draw };
@@ -1831,7 +1871,7 @@ function drawGame() {
     }
   }
   facce.draw();
-  if (resShown) { const rp = resPal.map(abgr); for (let i = 0; i < W * H; i++) PX[i] = rp[res[i]]; }
+  if (resShown) { const rp = resPal.map(abgr); for (let i = 0; i < W * H; i++) PX[i] = rp[res[i]]; drawResIcons(); }
 }
 
 let last = performance.now(), acc = 0;
@@ -1886,18 +1926,23 @@ const pad = document.getElementById("steer"), knob = document.getElementById("kn
 // il fondo corsa, il centro gli va dietro; cosi' appena torna indietro lo sterzo cambia subito, anche fuori dalla barra.
 const padTouches = new Map();   // id -> { p: posizione del dito sull'asse dello sterzo, c: centro }
 function padAxis(e) { return window.ROT ? e.clientY : e.clientX; }
-function padHalf() { const r = pad.getBoundingClientRect(); return (window.ROT ? r.height : r.width) / 2; }
+// Sul PyGamer lo sterzo aveva solo 3 scatti (dritto, medio, tutto) per via del joystick. Sul touch e' progressivo:
+// piu' sposti il dito piu' sterza, fino a tutto sterzo a PAD_R pixel dal centro (piccola zona morta al centro).
+const PAD_R = 45, PAD_DEAD = 5;
 function padUpdate() {
-  let s = 0;
-  const R = padHalf();
+  let s = 0, an = null;
+  const R = PAD_R;
   for (const t of padTouches.values()) {
     if (t.p > t.c + R) t.c = t.p - R;        // oltre il fondo: il centro segue il dito
     if (t.p < t.c - R) t.c = t.p + R;
     const f = (t.p - t.c) / R;
     knob.style.left = (50 + f * 33) + "%";
-    s = Math.abs(f) < 0.12 ? 0 : Math.abs(f) >= 0.8 ? Math.sign(f) * 2 : Math.sign(f);
+    const d = Math.abs(t.p - t.c);
+    an = Math.sign(f) * Math.min(1, Math.max(0, (d - PAD_DEAD) / (R - PAD_DEAD)));
+    s = Math.abs(f) < 0.15 ? 0 : Math.abs(f) >= 0.9 ? Math.sign(f) * 2 : Math.sign(f);   // per i menu
   }
   if (!padTouches.size) knob.style.left = "50%";
+  padAnalog = an;
   padLevel = s;
   pad.dataset.lvl = Math.abs(s);
 }
@@ -1943,7 +1988,7 @@ document.getElementById("full").onclick = () => {
   const d = document.documentElement;
   if (document.fullscreenElement) document.exitFullscreen();
   else if (!d.requestFullscreen) fullFail();
-  else d.requestFullscreen().then(() => window.screen.orientation && window.screen.orientation.lock && window.screen.orientation.lock("landscape").catch(() => {})).catch(fullFail);
+  else d.requestFullscreen().catch(fullFail);   // resta nel verso in cui tieni il telefono (prima forzava l'orizzontale)
 };
 function fullFail() {
   const b = document.getElementById("full");

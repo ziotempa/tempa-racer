@@ -44,7 +44,7 @@
 <div id="steer"><div id="knob"></div></div>
 <div class="btn" id="btnB">Frena<br>Retro</div>
 <div class="btn" id="btnA">Accelera</div>
-<div id="help">Scelta: tocca una faccina, Accelera conferma, sterzo a destra o sinistra cambia pagina<br>Gara: appoggia il dito e spostalo per sterzare · Accelera gas · Frena/Retro freno e retromarcia<br>Tastiera: frecce sterzo (Maiusc = tutto), X o ↑ gas, Z o ↓ freno, N/P pista, spazio pausa</div>
+<div id="help">Scelta: tocca una faccina, Accelera conferma, sterzo a destra o sinistra cambia pagina<br>Gara: appoggia il dito e spostalo per sterzare, più lo sposti più sterza · Accelera gas · Frena/Retro freno e retromarcia<br>Tastiera: frecce sterzo (Maiusc = tutto), X o ↑ gas, Z o ↓ freno, N/P pista, spazio pausa</div>
 </div>
 <script>
 // impaginazione: orizzontale = gioco al centro e comandi ai lati; verticale = gioco sopra e comandi sotto.
@@ -103,7 +103,7 @@ addEventListener("resize", layout); layout();
 // aggiornamento: se online c'e' una versione piu' nuova di quella in memoria del telefono, ricarica da solo
 (function () {
   const cur = document.getElementById("ver").textContent;
-  if (location.protocol === "file:" || cur === "sviluppo") return;
+  if (!location.hostname.endsWith("github.io") || cur === "sviluppo") return;   // solo sul sito, non nell'anteprima
   fetch(location.pathname + "?nocache=" + Date.now(), { cache: "no-store" }).then(r => r.text()).then(h => {
     const m = h.match(/<div id="ver">([^<]*)/);
     if (!m || m[1] === cur) return;
@@ -112,6 +112,12 @@ addEventListener("resize", layout); layout();
   }).catch(() => {});
 })();
 document.getElementById("rot").onclick = () => {
+  // a tutto schermo il tasto gira davvero lo schermo (verticale <-> orizzontale), dove il telefono lo permette
+  const o = window.screen.orientation;
+  if (document.fullscreenElement && o && o.lock) {
+    o.lock(o.type.startsWith("portrait") ? "landscape" : "portrait").catch(() => {});
+    return;
+  }
   rotPref = !rotPref;
   try { localStorage.setItem("tr_rot", rotPref ? "1" : "0"); } catch (e) {}
   layout();
