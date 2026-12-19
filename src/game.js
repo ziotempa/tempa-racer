@@ -1901,13 +1901,20 @@ function padUpdate() {
   padLevel = s;
   pad.dataset.lvl = Math.abs(s);
 }
-pad.addEventListener("pointerdown", e => {
-  sound.start(); pad.setPointerCapture(e.pointerId);
+// Il dito puo' appoggiarsi ovunque nella meta' sinistra dello schermo (non sui tasti; nella scelta dei piloti
+// lo schermo del gioco resta per toccare le faccine).
+const rootEl = document.getElementById("root");
+rootEl.addEventListener("pointerdown", e => {
+  if (e.target.closest("button, .btn")) return;
+  if (e.target === cv && mode === "scelta") return;
+  const half = (window.ROT ? innerHeight : innerWidth) / 2;
+  if (padAxis(e) >= half && e.target !== pad) return;
+  sound.start();
   padTouches.set(e.pointerId, { p: padAxis(e), c: padAxis(e) });   // dove appoggi il dito diventa il centro
   padUpdate(); e.preventDefault();
 });
-pad.addEventListener("pointermove", e => { const t = padTouches.get(e.pointerId); if (t) { t.p = padAxis(e); padUpdate(); } });
-for (const ev of ["pointerup", "pointercancel", "lostpointercapture"]) pad.addEventListener(ev, e => { padTouches.delete(e.pointerId); padUpdate(); });
+addEventListener("pointermove", e => { const t = padTouches.get(e.pointerId); if (t) { t.p = padAxis(e); padUpdate(); } });
+for (const ev of ["pointerup", "pointercancel"]) addEventListener(ev, e => { if (padTouches.delete(e.pointerId)) padUpdate(); });
 
 function holdButton(el, key, name) {
   const ids = new Set();
