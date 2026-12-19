@@ -1960,7 +1960,7 @@ document.getElementById("full").onclick = () => {
   const d = document.documentElement;
   if (document.fullscreenElement) document.exitFullscreen();
   else if (!d.requestFullscreen) fullFail();
-  else d.requestFullscreen().then(() => window.screen.orientation && window.screen.orientation.lock && window.screen.orientation.lock("landscape").catch(() => {})).catch(fullFail);
+  else d.requestFullscreen().catch(fullFail);   // resta nel verso in cui tieni il telefono (prima forzava l'orizzontale)
 };
 function fullFail() {
   const b = document.getElementById("full");

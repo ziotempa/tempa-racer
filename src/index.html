@@ -112,6 +112,12 @@ addEventListener("resize", layout); layout();
   }).catch(() => {});
 })();
 document.getElementById("rot").onclick = () => {
+  // a tutto schermo il tasto gira davvero lo schermo (verticale <-> orizzontale), dove il telefono lo permette
+  const o = window.screen.orientation;
+  if (document.fullscreenElement && o && o.lock) {
+    o.lock(o.type.startsWith("portrait") ? "landscape" : "portrait").catch(() => {});
+    return;
+  }
   rotPref = !rotPref;
   try { localStorage.setItem("tr_rot", rotPref ? "1" : "0"); } catch (e) {}
   layout();

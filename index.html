@@ -39,7 +39,7 @@
 <canvas id="screen" width="160" height="128"></canvas>
 <div class="bar" id="barL"><button id="prev" title="Pista precedente (SELECT)">◀</button><button id="next" title="Pista successiva (START)">▶</button><button id="pause" title="Pausa">❚❚</button></div>
 <div class="bar" id="barR"><button id="piloti" title="Torna alla scelta dei piloti">piloti</button><button id="rot" title="Gira lo schermo">↻</button><button id="full" title="Tutto schermo">⛶</button></div>
-<div id="ver">v8 · 20/12 00:28</div>
+<div id="ver">v8 · 20/12 00:33</div>
 <div id="hint">Per sterzare tocca dove vuoi, ma da questo lato dello schermo</div>
 <div id="steer"><div id="knob"></div></div>
 <div class="btn" id="btnB">Frena<br>Retro</div>
@@ -112,6 +112,12 @@ addEventListener("resize", layout); layout();
   }).catch(() => {});
 })();
 document.getElementById("rot").onclick = () => {
+  // a tutto schermo il tasto gira davvero lo schermo (verticale <-> orizzontale), dove il telefono lo permette
+  const o = window.screen.orientation;
+  if (document.fullscreenElement && o && o.lock) {
+    o.lock(o.type.startsWith("portrait") ? "landscape" : "portrait").catch(() => {});
+    return;
+  }
   rotPref = !rotPref;
   try { localStorage.setItem("tr_rot", rotPref ? "1" : "0"); } catch (e) {}
   layout();
@@ -2082,7 +2088,7 @@ document.getElementById("full").onclick = () => {
   const d = document.documentElement;
   if (document.fullscreenElement) document.exitFullscreen();
   else if (!d.requestFullscreen) fullFail();
-  else d.requestFullscreen().then(() => window.screen.orientation && window.screen.orientation.lock && window.screen.orientation.lock("landscape").catch(() => {})).catch(fullFail);
+  else d.requestFullscreen().catch(fullFail);   // resta nel verso in cui tieni il telefono (prima forzava l'orizzontale)
 };
 function fullFail() {
   const b = document.getElementById("full");
