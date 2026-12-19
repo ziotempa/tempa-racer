@@ -2,7 +2,7 @@
 import base64, datetime, json, pathlib, zoneinfo
 from PIL import Image
 d = pathlib.Path(__file__).parent
-VERSIONE = 6   # alza di 1 a ogni nuova uscita: compare in alto a destra nel gioco
+VERSIONE = 7   # alza di 1 a ogni nuova uscita: compare in alto a destra nel gioco
 
 
 def img(name, transparent0=False):
