@@ -38,7 +38,7 @@
 <canvas id="screen" width="160" height="128"></canvas>
 <div class="bar" id="barL"><button id="prev" title="Pista precedente (SELECT)">◀</button><button id="next" title="Pista successiva (START)">▶</button><button id="pause" title="Pausa">❚❚</button></div>
 <div class="bar" id="barR"><button id="piloti" title="Torna alla scelta dei piloti">piloti</button><button id="rot" title="Gira lo schermo">↻</button><button id="full" title="Tutto schermo">⛶</button></div>
-<div id="ver">v3 · 19/12 23:48</div>
+<div id="ver">v4 · 19/12 23:50</div>
 <div id="steer"><div id="knob"></div></div>
 <div class="btn" id="btnB">B</div>
 <div class="btn" id="btnA">A</div>
@@ -1982,7 +1982,7 @@ document.addEventListener("visibilitychange", () => {   // app in sottofondo: pa
 });
 
 const pad = document.getElementById("steer"), knob = document.getElementById("knob");
-// Sterzo che segue il dito: ogni dito ha un suo centro (all'inizio il centro della barra). Se il dito va oltre
+// Sterzo che segue il dito: il punto dove appoggi il dito e' il centro (dritto). Se il dito va oltre
 // il fondo corsa, il centro gli va dietro; cosi' appena torna indietro lo sterzo cambia subito, anche fuori dalla barra.
 const padTouches = new Map();   // id -> { p: posizione del dito sull'asse dello sterzo, c: centro }
 function padAxis(e) { return window.ROT ? e.clientY : e.clientX; }
@@ -2003,8 +2003,7 @@ function padUpdate() {
 }
 pad.addEventListener("pointerdown", e => {
   sound.start(); pad.setPointerCapture(e.pointerId);
-  const r = pad.getBoundingClientRect();
-  padTouches.set(e.pointerId, { p: padAxis(e), c: window.ROT ? r.top + r.height / 2 : r.left + r.width / 2 });
+  padTouches.set(e.pointerId, { p: padAxis(e), c: padAxis(e) });   // dove appoggi il dito diventa il centro
   padUpdate(); e.preventDefault();
 });
 pad.addEventListener("pointermove", e => { const t = padTouches.get(e.pointerId); if (t) { t.p = padAxis(e); padUpdate(); } });
