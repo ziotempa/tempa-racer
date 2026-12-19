@@ -29,6 +29,7 @@
   #btnA { width: 104px; height: 104px; background: #1f8f3a; }
   #btnB { width: 80px; height: 80px; background: #8f1f1f; font-size: 24px; }
   .btn.on { filter: brightness(1.5); transform: scale(.95); }
+  #ver { position: absolute; top: 52px; right: 10px; font-size: 12px; color: #888; z-index: 2; pointer-events: none; }
   #help { position: absolute; bottom: 6px; left: 0; right: 0; text-align: center; font-size: 11px; color: #777; z-index: 1; pointer-events: none; }
 </style>
 </head>
@@ -37,6 +38,7 @@
 <canvas id="screen" width="160" height="128"></canvas>
 <div class="bar" id="barL"><button id="prev" title="Pista precedente (SELECT)">◀</button><button id="next" title="Pista successiva (START)">▶</button><button id="pause" title="Pausa">❚❚</button></div>
 <div class="bar" id="barR"><button id="piloti" title="Torna alla scelta dei piloti">piloti</button><button id="rot" title="Gira lo schermo">↻</button><button id="full" title="Tutto schermo">⛶</button></div>
+<div id="ver">v4 · 19/12 23:50</div>
 <div id="steer"><div id="knob"></div></div>
 <div class="btn" id="btnB">B</div>
 <div class="btn" id="btnA">A</div>
@@ -1980,7 +1982,7 @@ document.addEventListener("visibilitychange", () => {   // app in sottofondo: pa
 });
 
 const pad = document.getElementById("steer"), knob = document.getElementById("knob");
-// Sterzo che segue il dito: ogni dito ha un suo centro (all'inizio il centro della barra). Se il dito va oltre
+// Sterzo che segue il dito: il punto dove appoggi il dito e' il centro (dritto). Se il dito va oltre
 // il fondo corsa, il centro gli va dietro; cosi' appena torna indietro lo sterzo cambia subito, anche fuori dalla barra.
 const padTouches = new Map();   // id -> { p: posizione del dito sull'asse dello sterzo, c: centro }
 function padAxis(e) { return window.ROT ? e.clientY : e.clientX; }
@@ -1999,14 +2001,20 @@ function padUpdate() {
   padLevel = s;
   pad.dataset.lvl = Math.abs(s);
 }
-pad.addEventListener("pointerdown", e => {
-  sound.start(); pad.setPointerCapture(e.pointerId);
-  const r = pad.getBoundingClientRect();
-  padTouches.set(e.pointerId, { p: padAxis(e), c: window.ROT ? r.top + r.height / 2 : r.left + r.width / 2 });
+// Il dito puo' appoggiarsi ovunque nella meta' sinistra dello schermo (non sui tasti; nella scelta dei piloti
+// lo schermo del gioco resta per toccare le faccine).
+const rootEl = document.getElementById("root");
+rootEl.addEventListener("pointerdown", e => {
+  if (e.target.closest("button, .btn")) return;
+  if (e.target === cv && mode === "scelta") return;
+  const half = (window.ROT ? innerHeight : innerWidth) / 2;
+  if (padAxis(e) >= half && e.target !== pad) return;
+  sound.start();
+  padTouches.set(e.pointerId, { p: padAxis(e), c: padAxis(e) });   // dove appoggi il dito diventa il centro
   padUpdate(); e.preventDefault();
 });
-pad.addEventListener("pointermove", e => { const t = padTouches.get(e.pointerId); if (t) { t.p = padAxis(e); padUpdate(); } });
-for (const ev of ["pointerup", "pointercancel", "lostpointercapture"]) pad.addEventListener(ev, e => { padTouches.delete(e.pointerId); padUpdate(); });
+addEventListener("pointermove", e => { const t = padTouches.get(e.pointerId); if (t) { t.p = padAxis(e); padUpdate(); } });
+for (const ev of ["pointerup", "pointercancel"]) addEventListener(ev, e => { if (padTouches.delete(e.pointerId)) padUpdate(); });
 
 function holdButton(el, key, name) {
   const ids = new Set();

@@ -1,7 +1,8 @@
 # Unisce index.html, game.js, piste.txt e i disegni (bmp/) in un solo file: dist/index.html
-import base64, json, pathlib
+import base64, datetime, json, pathlib, zoneinfo
 from PIL import Image
 d = pathlib.Path(__file__).parent
+VERSIONE = 4   # alza di 1 a ogni nuova uscita: compare in alto a destra nel gioco
 
 
 def img(name, transparent0=False):
@@ -18,6 +19,8 @@ assets = {"facce": [img("facce%d.bmp" % p) for p in range(1, 11)],
           "faccine": img("faccine.bmp")}
 html = (d / "index.html").read_text()
 html = html.replace("/*PISTE*/null", json.dumps((d / "piste.txt").read_text()).replace("</", "<\\/"))
+ora = datetime.datetime.now(zoneinfo.ZoneInfo("Europe/Rome")).strftime("%d/%m %H:%M")
+html = html.replace("/*VERSIONE*/sviluppo", "v%d · %s" % (VERSIONE, ora))
 html = html.replace("/*ASSETS*/null", json.dumps(assets))
 html = html.replace('<script src="game.js"></script>', "<script>\n" + (d / "game.js").read_text() + "\n</script>")
 (d / "dist").mkdir(exist_ok=True)

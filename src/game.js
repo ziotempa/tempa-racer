@@ -1882,7 +1882,7 @@ document.addEventListener("visibilitychange", () => {   // app in sottofondo: pa
 });
 
 const pad = document.getElementById("steer"), knob = document.getElementById("knob");
-// Sterzo che segue il dito: ogni dito ha un suo centro (all'inizio il centro della barra). Se il dito va oltre
+// Sterzo che segue il dito: il punto dove appoggi il dito e' il centro (dritto). Se il dito va oltre
 // il fondo corsa, il centro gli va dietro; cosi' appena torna indietro lo sterzo cambia subito, anche fuori dalla barra.
 const padTouches = new Map();   // id -> { p: posizione del dito sull'asse dello sterzo, c: centro }
 function padAxis(e) { return window.ROT ? e.clientY : e.clientX; }
@@ -1901,14 +1901,20 @@ function padUpdate() {
   padLevel = s;
   pad.dataset.lvl = Math.abs(s);
 }
-pad.addEventListener("pointerdown", e => {
-  sound.start(); pad.setPointerCapture(e.pointerId);
-  const r = pad.getBoundingClientRect();
-  padTouches.set(e.pointerId, { p: padAxis(e), c: window.ROT ? r.top + r.height / 2 : r.left + r.width / 2 });
+// Il dito puo' appoggiarsi ovunque nella meta' sinistra dello schermo (non sui tasti; nella scelta dei piloti
+// lo schermo del gioco resta per toccare le faccine).
+const rootEl = document.getElementById("root");
+rootEl.addEventListener("pointerdown", e => {
+  if (e.target.closest("button, .btn")) return;
+  if (e.target === cv && mode === "scelta") return;
+  const half = (window.ROT ? innerHeight : innerWidth) / 2;
+  if (padAxis(e) >= half && e.target !== pad) return;
+  sound.start();
+  padTouches.set(e.pointerId, { p: padAxis(e), c: padAxis(e) });   // dove appoggi il dito diventa il centro
   padUpdate(); e.preventDefault();
 });
-pad.addEventListener("pointermove", e => { const t = padTouches.get(e.pointerId); if (t) { t.p = padAxis(e); padUpdate(); } });
-for (const ev of ["pointerup", "pointercancel", "lostpointercapture"]) pad.addEventListener(ev, e => { padTouches.delete(e.pointerId); padUpdate(); });
+addEventListener("pointermove", e => { const t = padTouches.get(e.pointerId); if (t) { t.p = padAxis(e); padUpdate(); } });
+for (const ev of ["pointerup", "pointercancel"]) addEventListener(ev, e => { if (padTouches.delete(e.pointerId)) padUpdate(); });
 
 function holdButton(el, key, name) {
   const ids = new Set();
