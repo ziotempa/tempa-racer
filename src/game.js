@@ -1636,7 +1636,9 @@ function readLevel() {             // -2..+2
   if (keys.has("ArrowRight")) lvl = keys.has("Shift") ? 2 : 1;
   return lvl;
 }
+let padAnalog = null;              // sterzo touch progressivo (-1..1), null se nessun dito
 function readSteer() {
+  if (padAnalog !== null && !keys.has("ArrowLeft") && !keys.has("ArrowRight")) return padAnalog;
   const lvl = readLevel();
   if (!lvl) return 0.0;
   let s = STEER_LEVELS[Math.abs(lvl) === 2 ? 1 : 0];
@@ -1886,18 +1888,23 @@ const pad = document.getElementById("steer"), knob = document.getElementById("kn
 // il fondo corsa, il centro gli va dietro; cosi' appena torna indietro lo sterzo cambia subito, anche fuori dalla barra.
 const padTouches = new Map();   // id -> { p: posizione del dito sull'asse dello sterzo, c: centro }
 function padAxis(e) { return window.ROT ? e.clientY : e.clientX; }
-function padHalf() { const r = pad.getBoundingClientRect(); return (window.ROT ? r.height : r.width) / 2; }
+// Sul PyGamer lo sterzo aveva solo 3 scatti (dritto, medio, tutto) per via del joystick. Sul touch e' progressivo:
+// piu' sposti il dito piu' sterza, fino a tutto sterzo a PAD_R pixel dal centro (piccola zona morta al centro).
+const PAD_R = 45, PAD_DEAD = 5;
 function padUpdate() {
-  let s = 0;
-  const R = padHalf();
+  let s = 0, an = null;
+  const R = PAD_R;
   for (const t of padTouches.values()) {
     if (t.p > t.c + R) t.c = t.p - R;        // oltre il fondo: il centro segue il dito
     if (t.p < t.c - R) t.c = t.p + R;
     const f = (t.p - t.c) / R;
     knob.style.left = (50 + f * 33) + "%";
-    s = Math.abs(f) < 0.12 ? 0 : Math.abs(f) >= 0.8 ? Math.sign(f) * 2 : Math.sign(f);
+    const d = Math.abs(t.p - t.c);
+    an = Math.sign(f) * Math.min(1, Math.max(0, (d - PAD_DEAD) / (R - PAD_DEAD)));
+    s = Math.abs(f) < 0.15 ? 0 : Math.abs(f) >= 0.9 ? Math.sign(f) * 2 : Math.sign(f);   // per i menu
   }
   if (!padTouches.size) knob.style.left = "50%";
+  padAnalog = an;
   padLevel = s;
   pad.dataset.lvl = Math.abs(s);
 }
