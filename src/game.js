@@ -2067,5 +2067,8 @@ function fullFail() {
   setTimeout(() => { b.style.display = "none"; }, 1500);
 }
 document.addEventListener("contextmenu", e => e.preventDefault());
+// Su Android il browser lascia partire l'audio solo alla fine di un tocco (non all'inizio): cosi' la musica
+// parte gia' al primo tocco nella scelta dei piloti, non solo quando comincia la gara.
+for (const ev of ["pointerup", "touchend", "click", "keydown"]) document.addEventListener(ev, () => sound.start(), true);
 
 requestAnimationFrame(loop);
