@@ -1447,7 +1447,7 @@ const VOLUME = 0.6, VOL_ME = 0.40, VOL_BOT = 0.22, VOL_SKID = 0.45, VOL_THUD = 0
 // Musichetta 8 bit di sottofondo, originale e generata dal gioco: onda quadra per la melodia, triangolo per il
 // basso, rumore corto per il ritmo. Giro di 8 battute su La minore - Fa - Do - Sol, melodia scelta una volta
 // sola da un generatore a seme fisso (sempre la stessa). Volume basso, sotto il motore. Tasto ♪ per spegnerla.
-const MUSIC_VOL = 0.055, MUSIC_BPM = 112;
+const MUSIC_VOL = 0.15, MUSIC_BPM = 112;
 const musica = (() => {
   let ac = null, out = null, on = true, next = 0, step = 0, timer = null, noise = null;
   try { on = localStorage.getItem("tr_musica") !== "0"; } catch (e) {}
@@ -1489,7 +1489,7 @@ const musica = (() => {
     while (next < ac.currentTime + 0.4) {
       const b = Math.floor(step / 8) % 8, i = step % 8, ch = CH[ORD[b]], m = MEL[b * 8 + i];
       if (m > 0) note("square", m, next, e * 0.9, 0.5);
-      note("triangle", ch[0] - 24 + (i % 4 === 2 ? 12 : 0), next, e * 0.95, 0.9);
+      note("triangle", ch[0] - 12 + (i % 4 === 2 ? 12 : 0), next, e * 0.95, 0.8);
       if (i % 2 === 1) hat(next, 0.25);
       next += e; step = (step + 1) % 64;
     }
