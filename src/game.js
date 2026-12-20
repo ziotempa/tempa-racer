@@ -1444,6 +1444,73 @@ const facce = (() => {
 
 // ================================================================ suono (Web Audio, come synthio)
 const VOLUME = 0.6, VOL_ME = 0.40, VOL_BOT = 0.22, VOL_SKID = 0.45, VOL_THUD = 0.9, RALLY_CUT = 700;
+// Musichetta 8 bit di sottofondo, originale e generata dal gioco: onda quadra per la melodia, triangolo per il
+// basso, rumore corto per il ritmo. Giro di 8 battute su La minore - Fa - Do - Sol, melodia scelta una volta
+// sola da un generatore a seme fisso (sempre la stessa). Volume basso, sotto il motore. Tasto ♪ per spegnerla.
+const MUSIC_VOL = 0.055, MUSIC_BPM = 112;
+const musica = (() => {
+  let ac = null, out = null, on = true, next = 0, step = 0, timer = null, noise = null;
+  try { on = localStorage.getItem("tr_musica") !== "0"; } catch (e) {}
+  let seed = 7;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const CH = [[57, 60, 64], [53, 57, 60], [48, 52, 55], [55, 59, 62]];   // Am F C G (note MIDI)
+  const SCALE = [57, 60, 62, 64, 67, 69, 72, 74, 76];                      // La minore pentatonica
+  const ORD = [0, 1, 2, 3, 0, 1, 3, 3];                                     // 8 battute
+  const MEL = [];                                                           // 8 battute x 8 crome
+  for (let b = 0; b < 8; b++) {
+    const ch = CH[ORD[b]];
+    let cur = SCALE.indexOf(ch[0] + 12) >= 0 ? SCALE.indexOf(ch[0] + 12) : 3;
+    for (let i = 0; i < 8; i++) {
+      if (i % 2 === 0 || rnd() < 0.5) {
+        if (i === 0) cur = Math.max(0, SCALE.findIndex(n => n % 12 === ch[0] % 12 && n >= 60));
+        else cur = Math.max(0, Math.min(SCALE.length - 1, cur + Math.floor(rnd() * 5) - 2));
+        MEL.push(rnd() < 0.15 && i ? -1 : SCALE[cur]);
+      } else MEL.push(-1);
+    }
+  }
+  const hz = m => 440 * Math.pow(2, (m - 69) / 12);
+  function note(type, m, t, dur, vol) {
+    const o = ac.createOscillator(), g = ac.createGain();
+    o.type = type; o.frequency.value = hz(m);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + 0.005);
+    g.gain.setValueAtTime(vol, t + dur * 0.6); g.gain.linearRampToValueAtTime(0, t + dur);
+    o.connect(g); g.connect(out); o.start(t); o.stop(t + dur + 0.02);
+  }
+  function hat(t, vol) {
+    const src = ac.createBufferSource(), g = ac.createGain(), hp = ac.createBiquadFilter();
+    src.buffer = noise; hp.type = "highpass"; hp.frequency.value = 6000;
+    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.04);
+    src.connect(hp); hp.connect(g); g.connect(out); src.start(t); src.stop(t + 0.05);
+  }
+  function pump() {                   // prepara le note dei prossimi 0,4 s (come un sequencer)
+    if (!ac || !on || ac.state !== "running") return;
+    const e = 60 / MUSIC_BPM / 2;     // una croma
+    if (next < ac.currentTime) next = ac.currentTime + 0.05;
+    while (next < ac.currentTime + 0.4) {
+      const b = Math.floor(step / 8) % 8, i = step % 8, ch = CH[ORD[b]], m = MEL[b * 8 + i];
+      if (m > 0) note("square", m, next, e * 0.9, 0.5);
+      note("triangle", ch[0] - 24 + (i % 4 === 2 ? 12 : 0), next, e * 0.95, 0.9);
+      if (i % 2 === 1) hat(next, 0.25);
+      next += e; step = (step + 1) % 64;
+    }
+  }
+  return {
+    init(ctx, dest) {
+      ac = ctx; out = ac.createGain(); out.gain.value = on ? MUSIC_VOL : 0; out.connect(dest);
+      noise = ac.createBuffer(1, 2048, ac.sampleRate);
+      const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+      timer = setInterval(pump, 100); pump();
+    },
+    get on() { return on; },
+    toggle() {
+      on = !on;
+      try { localStorage.setItem("tr_musica", on ? "1" : "0"); } catch (e) {}
+      if (out) out.gain.setTargetAtTime(on ? MUSIC_VOL : 0, ac.currentTime, 0.05);
+      return on;
+    },
+  };
+})();
+
 const sound = (() => {
   let ac = null, nMe, nBot, nSk, master, wn, sndRally = -1;
   const SR = 11025;
@@ -1472,6 +1539,7 @@ const sound = (() => {
         const w2 = Array.from({ length: 64 }, (_, i) => i < 30 ? 11000 : -11000);
         wn = Array.from({ length: 256 }, () => randint(-20000, 20000));
         nMe = voice(w1, 60); nBot = voice(w2, 70); nSk = voice(wn, 40);
+        musica.init(ac, master);
       } catch (e) { ac = null; }
     },
     update() {
@@ -1975,6 +2043,9 @@ document.getElementById("next").onclick = () => press("START");
 document.getElementById("prev").onclick = () => press("SELECT");
 document.getElementById("pause").onclick = () => press("PAUSE");
 document.getElementById("piloti").onclick = () => press("PILOTI");
+const btnMus = document.getElementById("mus");
+btnMus.style.opacity = musica.on ? "1" : "0.4";
+btnMus.onclick = () => { sound.start(); btnMus.style.opacity = musica.toggle() ? "1" : "0.4"; };
 // tocco sullo schermo: posizione in pixel del PyGamer (serve nella scelta dei piloti)
 cv.addEventListener("pointerdown", e => {
   if (mode !== "scelta") return;
